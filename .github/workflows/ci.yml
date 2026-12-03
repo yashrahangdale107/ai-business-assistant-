@@ -1,0 +1,97 @@
+name: Codenixia Pro Enterprise CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch: # GitHub Actions tab se manually bhi run kar sakte hain
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Stage 1: Har Python file ka Syntax, Formatting & Security Check
+  static-analysis:
+    name: 1. All-File Lint & Security Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pro Audit Tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff bandit pip-audit
+
+      - name: Check Python Syntax & Code Quality (All .py files)
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Security Vulnerability Scan (Hardcoded keys, SQLi, etc.)
+        run: bandit -r . -x ./tests -ll
+
+      - name: Audit requirements.txt for known CVEs
+        run: pip-audit -r requirements.txt || true
+
+  # Stage 2: Database, LLM Service, Automation & UI End-to-End Tests
+  integration-and-ui-test:
+    name: 2. Full Module & UI Smoke Tests
+    needs: static-analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Project & Test Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest pytest-cov
+
+      - name: Verify All Modules Import Cleanly
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || 'dummy-ci-key' }}
+        run: |
+          python -c "
+          import codenixia_data
+          import database
+          import llm_service
+          import assistant
+          print('All core backend modules imported without errors!')
+          "
+
+      - name: Run Pytest Suite with Coverage Report
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || 'dummy-ci-key' }}
+        run: pytest -v --cov=. --cov-report=term-missing
+
+      - name: Streamlit End-to-End UI Navigation Test
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || 'dummy-ci-key' }}
+        run: |
+          python -c "
+          from streamlit.testing.v1 import AppTest
+          at = AppTest.from_file('app.py').run(timeout=25)
+          assert not at.exception, f'App startup error: {at.exception}'
+
+          nav_keys = ['nav_Course Explorer', 'nav_Lead Form', 'nav_Admin Dashboard', 'nav_AI Chatbot']
+          for key in nav_keys:
+              if any(b.key == key for b in at.button):
+                  at.button(key=key).click().run(timeout=25)
+                  assert not at.exception, f'Crash on {key}: {at.exception}'
+          print('All UI pages verified successfully!')
+          "
