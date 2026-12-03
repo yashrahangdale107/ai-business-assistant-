@@ -1,4 +1,5 @@
 # AI Business Assistant (3D Pro Studio)
+LIVE LINK - https://vbjjztc3qubi3fug9jyzmh.streamlit.app/
 
 An interactive **Streamlit + Gemini** AI Business Assistant built for business strategy, cold outreach, SOPs, pricing tiers, marketing hooks, and client communication—complete with a 3D-styled UI, multi-turn chat history, business modes, prompt blueprints, and Markdown export.
 
