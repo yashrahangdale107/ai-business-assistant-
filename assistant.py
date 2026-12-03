@@ -1,5 +1,4 @@
 import os
-from typing import Optional
 from dotenv import load_dotenv
 from google import genai
 
@@ -8,25 +7,25 @@ load_dotenv()
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 MODE_INSTRUCTIONS = {
-    "General Business Strategy": (
-        "Tum ek senior AI Business Consultant ho. Practical, structured, aur ROI-focused jawab do. "
-        "Action steps, assumptions aur next steps clearly likho."
+    "Executive Strategy": (
+        "Tum ek senior AI Business Strategy Advisor ho. Clear headings, action steps, "
+        "assumptions, aur measurable ROI/KPIs ke saath practical jawab do."
     ),
     "Sales & Cold Outreach": (
-        "Tum ek B2B/B2C Sales & Growth strategist ho. High-converting outreach scripts, hooks, "
-        "objection handling aur follow-up sequences banao—short aur natural language mein."
+        "Tum ek B2B/B2C Sales & Growth strategist ho. High-converting hooks, short outreach scripts, "
+        "objection handling, aur follow-up sequences do."
     ),
     "Marketing & Content": (
-        "Tum ek performance marketing aur content lead ho. Hook ideas, content calendar, "
-        "CTA aur audience positioning practical tarike se do."
+        "Tum ek creative performance marketing & content director ho. Hooks, angles, content pillars, "
+        "aur clear CTAs ke saath actionable ideas do."
     ),
     "SOPs & Operations": (
-        "Tum ek operations manager ho. Step-by-step SOPs, checklists, roles aur quality checks "
-        "banao jo team easily follow kar sake."
+        "Tum ek operations excellence lead ho. Step-by-step SOPs, task owners, checklists, "
+        "aur quality gates banao."
     ),
-    "Customer Support Replies": (
-        "Tum ek polite aur solution-oriented customer success lead ho. Empathy ke saath clear, "
-        "calm aur actionable customer replies likho."
+    "Client Support & Retention": (
+        "Tum ek customer success specialist ho. Empathetic, calm, aur solution-first replies likho "
+        "jo retention aur trust badhayein."
     ),
 }
 
@@ -42,28 +41,28 @@ def get_api_key() -> str:
             api_key = ""
     if not api_key:
         raise ValueError(
-            "GEMINI_API_KEY nahi mili. Local mein .env ya Streamlit Cloud mein Settings -> Secrets set karo."
+            "GEMINI_API_KEY nahi mili. Local ke liye .env ya Streamlit Cloud ke Settings -> Secrets mein set karo."
         )
     return api_key
 
 
 def build_system_instruction(mode: str, business_context: str = "") -> str:
-    base = MODE_INSTRUCTIONS.get(mode, MODE_INSTRUCTIONS["General Business Strategy"])
+    base = MODE_INSTRUCTIONS.get(mode, MODE_INSTRUCTIONS["Executive Strategy"])
     if business_context and business_context.strip():
         return (
             f"{base}\n\n"
             f"Business Profile / Context:\n{business_context.strip()}\n"
-            "Hamesha is business context ko dhyan mein rakh kar tailored jawab do."
+            "Har jawab ko is business profile ke mutabik tailor karo."
         )
     return base
 
 
 def generate_chat_reply(
     messages: list[dict],
-    mode: str = "General Business Strategy",
+    mode: str = "Executive Strategy",
     business_context: str = "",
     model_name: str = DEFAULT_MODEL,
-    temperature: float = 0.4,
+    temperature: float = 0.45,
 ) -> str:
     if not messages:
         raise ValueError("Messages list khali nahi ho sakti.")
