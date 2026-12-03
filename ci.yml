@@ -1,4 +1,4 @@
-name: Codenixia CI
+name: Codenixia Pro CI
 
 on:
   push:
@@ -6,8 +6,44 @@ on:
   pull_request:
     branches: [main]
 
+# Ek hi branch par agar naya push aaye to purana running workflow cancel kar dega (time & resources bachte hain)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
+  # Job 1: Code Quality & Security Check
+  lint-and-security:
+    name: Lint, Format & Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install linter and security tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff bandit
+
+      - name: Check code formatting & linting (Ruff)
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Scan for security issues (Bandit)
+        run: bandit -r . -x ./tests -ll
+
+  # Job 2: Automated Tests, Coverage & Streamlit UI Smoke Test
   test:
+    name: Tests & UI Verification
+    needs: lint-and-security  # Yeh tabhi chalega jab code quality pass hogi
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,17 +57,26 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest
+          pip install -r requirements.txt pytest pytest-cov
 
-      - name: Run unit and integration tests
-        run: pytest -v
+      - name: Run unit & integration tests with coverage
+        env:
+          # Agar app ko kisi API key ki zaroorat ho to GitHub Secrets se yahan pass karein
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || 'dummy-key-for-ci' }}
+        run: pytest -v --cov=. --cov-report=term-missing
 
       - name: Verify Streamlit UI smoke test
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY || 'dummy-key-for-ci' }}
         run: |
-          python -c "from streamlit.testing.v1 import AppTest
+          python -c "
+          from streamlit.testing.v1 import AppTest
           at = AppTest.from_file('app.py').run(timeout=20)
-          assert not at.exception, at.exception
-          for key in ['nav_Course Explorer', 'nav_Lead Form', 'nav_Admin Dashboard', 'nav_AI Chatbot']:
+          assert not at.exception, f'Initial load failed: {at.exception}'
+          
+          nav_keys = ['nav_Course Explorer', 'nav_Lead Form', 'nav_Admin Dashboard', 'nav_AI Chatbot']
+          for key in nav_keys:
               at.button(key=key).click().run(timeout=20)
-              assert not at.exception, at.exception
-          print('CI UI smoke test passed cleanly!')"
+              assert not at.exception, f'Navigation failed on {key}: {at.exception}'
+          print('CI UI smoke test passed cleanly!')
+          "
